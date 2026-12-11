@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Gopi Print"
+rootProject.name = "Easy Print"
 
 include(":app")

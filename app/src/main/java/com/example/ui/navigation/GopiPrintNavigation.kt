@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Scanner
 import androidx.compose.material.icons.filled.Settings
@@ -48,8 +48,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -57,16 +57,20 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.ui.components.EasyPrintWordmark
 import com.example.ui.screens.AppSettingsScreen
 import com.example.ui.screens.DocScannerScreen
+import com.example.ui.screens.FormsStudioTab
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.IdCardStudioScreen
 import com.example.ui.screens.PassportStudioScreen
 import com.example.ui.screens.PdfToolMode
 import com.example.ui.screens.PdfToolsScreen
 import com.example.ui.screens.PhotoStudioScreen
+import com.example.ui.screens.PhotocopyScreen
 import com.example.ui.screens.PrintHistoryScreen
 import com.example.ui.screens.PrintPreviewScreen
+import com.example.ui.screens.PrintableTemplatesScreen
 import com.example.ui.screens.PrinterScannerScreen
 import com.example.ui.screens.PrinterSettingsScreen
 import com.example.ui.screens.SavedProjectsScreen
@@ -77,6 +81,7 @@ import kotlinx.coroutines.delay
 
 object GopiRoutes {
     const val HOME = "home_dashboard"
+    const val PRINTABLE_FORMS = "printable_forms"
     const val PRINTERS = "printer_settings"
     const val PRINTER_SCANNER = "printer_scanner"
     const val HISTORY = "print_history"
@@ -84,6 +89,7 @@ object GopiRoutes {
     const val PHOTO_STUDIO = "photo_studio"
     const val PASSPORT_STUDIO = "passport_studio"
     const val ID_CARD_STUDIO = "id_card_studio"
+    const val PHOTOCOPY = "photocopy_studio"
     const val DOC_SCANNER = "doc_scanner"
     const val PDF_TOOLS = "pdf_tools"
     const val PRINT_PREVIEW = "print_preview"
@@ -98,10 +104,10 @@ private data class TopLevelDestination(
 )
 
 private val TopLevelDestinations = listOf(
-    TopLevelDestination(GopiRoutes.HOME, "Studio", Icons.Default.Dashboard, "nav_studio"),
+    TopLevelDestination(GopiRoutes.HOME, "Home", Icons.Default.Dashboard, "nav_studio"),
+    TopLevelDestination(GopiRoutes.PRINTABLE_FORMS, "Forms", Icons.Default.Description, "nav_forms"),
     TopLevelDestination(GopiRoutes.PRINTERS, "Printers", Icons.Default.Print, "nav_printers"),
     TopLevelDestination(GopiRoutes.PRINTER_SCANNER, "Scanner", Icons.Default.Scanner, "nav_scanner"),
-    TopLevelDestination(GopiRoutes.HISTORY, "History", Icons.Default.History, "nav_history"),
     TopLevelDestination(GopiRoutes.SETTINGS, "Settings", Icons.Default.Settings, "nav_settings")
 )
 
@@ -141,17 +147,15 @@ private fun GopiPrintSplashOverlay() {
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_app_icon_1796987398437),
-                contentDescription = "Gopi Print Splash Emblem",
+                contentDescription = "Easy Print Splash Emblem",
                 modifier = Modifier
                     .size(112.dp)
                     .clip(RoundedCornerShape(26.dp))
             )
             Spacer(Modifier.height(6.dp))
-            Text(
-                text = "GOPI PRINT",
-                style = MaterialTheme.typography.displaySmall,
-                color = Color.White,
-                fontWeight = FontWeight.Bold
+            EasyPrintWordmark(
+                fontSize = 36.sp,
+                onDarkBackground = true
             )
             Text(
                 text = "Professional Printing & Photo Studio",
@@ -176,6 +180,7 @@ private fun MainAppShell(viewModel: GopiPrintViewModel) {
     val isTopLevel = TopLevelDestinations.any { it.route == currentRoute }
 
     var activePdfMode by remember { mutableStateOf(PdfToolMode.IMG_TO_PDF) }
+    var activeFormsTab by remember { mutableStateOf(FormsStudioTab.PAPER_FORMS) }
     val snackbarHostState = remember { SnackbarHostState() }
     val bannerMsg by viewModel.statusBanner.collectAsStateWithLifecycle()
 
@@ -244,6 +249,11 @@ private fun MainAppShell(viewModel: GopiPrintViewModel) {
                             onNavigatePhotoStudio = { navController.navigate(GopiRoutes.PHOTO_STUDIO) },
                             onNavigatePassportStudio = { navController.navigate(GopiRoutes.PASSPORT_STUDIO) },
                             onNavigateIdCardStudio = { navController.navigate(GopiRoutes.ID_CARD_STUDIO) },
+                            onNavigatePhotocopyStudio = { navController.navigate(GopiRoutes.PHOTOCOPY) },
+                            onNavigatePrintableForms = { tab ->
+                                activeFormsTab = tab
+                                navigateTopLevel(GopiRoutes.PRINTABLE_FORMS)
+                            },
                             onNavigateDocScanner = { navController.navigate(GopiRoutes.DOC_SCANNER) },
                             onNavigatePrinterScanner = { navigateTopLevel(GopiRoutes.PRINTER_SCANNER) },
                             onNavigatePdfTools = { mode ->
@@ -251,10 +261,26 @@ private fun MainAppShell(viewModel: GopiPrintViewModel) {
                                 navController.navigate(GopiRoutes.PDF_TOOLS)
                             },
                             onNavigatePrintPreview = { navController.navigate(GopiRoutes.PRINT_PREVIEW) },
-                            onNavigatePrintHistory = { navigateTopLevel(GopiRoutes.HISTORY) },
+                            onNavigatePrintHistory = { navController.navigate(GopiRoutes.HISTORY) },
                             onNavigateSavedProjects = { navController.navigate(GopiRoutes.SAVED_PROJECTS) },
                             onNavigatePrinterSettings = { navigateTopLevel(GopiRoutes.PRINTERS) },
                             onNavigateAppSettings = { navigateTopLevel(GopiRoutes.SETTINGS) }
+                        )
+                    }
+                    composable(GopiRoutes.PRINTABLE_FORMS) {
+                        PrintableTemplatesScreen(
+                            viewModel = viewModel,
+                            initialTab = activeFormsTab,
+                            onBack = null,
+                            onOpenPrintPreview = { navController.navigate(GopiRoutes.PRINT_PREVIEW) }
+                        )
+                    }
+                    composable(GopiRoutes.PHOTOCOPY) {
+                        PhotocopyScreen(
+                            viewModel = viewModel,
+                            onBack = { navController.popBackStack() },
+                            onOpenPrintPreview = { navController.navigate(GopiRoutes.PRINT_PREVIEW) },
+                            onOpenHardwareScanner = { navigateTopLevel(GopiRoutes.PRINTER_SCANNER) }
                         )
                     }
                     composable(GopiRoutes.PRINTERS) {
@@ -270,6 +296,7 @@ private fun MainAppShell(viewModel: GopiPrintViewModel) {
                     composable(GopiRoutes.HISTORY) {
                         PrintHistoryScreen(
                             viewModel = viewModel,
+                            onBack = { navController.popBackStack() },
                             onOpenPrintPreview = { navController.navigate(GopiRoutes.PRINT_PREVIEW) }
                         )
                     }

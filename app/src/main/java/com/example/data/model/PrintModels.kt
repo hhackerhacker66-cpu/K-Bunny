@@ -118,13 +118,16 @@ enum class ProjectType(val label: String) {
     ID_CARD("ID Card"),
     DOC_SCAN("Camera Scan"),
     PRINTER_SCAN("Printer Scan"),
+    PHOTOCOPY("Photocopy"),
+    PRINTABLE_FORM("Printable Form"),
     PDF_DOC("PDF Document")
 }
 
 enum class AppThemeMode(val label: String) {
+    CLASSIC("Classic"),
+    DARK("Dark Premium"),
+    COLORFUL("Colorful"),
     LIGHT("Light Studio"),
-    DARK("Dark Slate"),
-    CLASSIC("Classic Ink"),
     BLUE("Blueprint Blue"),
     GREEN("Emerald Studio"),
     CUSTOM("Custom Accent")
@@ -213,6 +216,7 @@ data class DiscoveredPrinter(
     val usbProductId: Int = 0,
     val usbDeviceName: String = "",
     val isOnline: Boolean = false,
+    val lastConnectedAt: Long = 0L,
     val supportsScanning: Boolean = false,
     val scannerProtocol: ScannerProtocol = ScannerProtocol.UNSUPPORTED,
     val scannerBaseUrl: String = "",
@@ -255,8 +259,10 @@ data class ActivePrintJob(
     val localId: Long,
     val documentName: String,
     val printerName: String,
+    val printerTransport: PrinterTransport = PrinterTransport.WIFI_IPP,
     val protocolLabel: String,
     val totalPages: Int,
+    val completedPages: Int = 0,
     val copies: Int,
     val status: PrintJobStatus,
     val progress: Float = 0f,
@@ -268,7 +274,7 @@ data class ActivePrintJob(
 )
 
 data class AppPreferences(
-    val themeMode: AppThemeMode = AppThemeMode.LIGHT,
+    val themeMode: AppThemeMode = AppThemeMode.CLASSIC,
     val customAccentArgb: Long = 0xFF0E7490,
     val languageCode: String = "en",
     val defaultPaperSize: PaperSize = PaperSize.A4,

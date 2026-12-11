@@ -141,7 +141,7 @@ class GopiPrintRepository(context: Context) {
         val prefs = preferencesFlow.first()
         val printers = printerDao.getAllPrintersOnce()
         val root = JSONObject().apply {
-            put("app", "GOPI PRINT")
+            put("app", "EASY PRINT")
             put("creator", "MANIDEEP")
             put("backupVersion", 1)
             put("exportedAt", System.currentTimeMillis())
@@ -257,6 +257,7 @@ fun SavedPrinterEntity.toDiscoveredPrinter(): DiscoveredPrinter = DiscoveredPrin
     usbProductId = usbProductId,
     usbDeviceName = usbDeviceName,
     isOnline = false,
+    lastConnectedAt = lastTestedAt,
     supportsScanning = supportsScanning,
     scannerProtocol = runCatching { ScannerProtocol.valueOf(scannerProtocol) }.getOrDefault(ScannerProtocol.UNSUPPORTED),
     scannerBaseUrl = scannerBaseUrl,

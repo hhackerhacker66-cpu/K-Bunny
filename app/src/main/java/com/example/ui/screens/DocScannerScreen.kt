@@ -247,7 +247,7 @@ fun DocScannerScreen(
             if (activePage == null) {
                 EmptyStudioCard(
                     title = "Mobile Camera Document Scanner",
-                    message = "Capture single or multi-page documents using your camera. GOPI PRINT automatically detects document edges, corrects perspective, enhances legibility, and exports to PDF/JPG or prints directly.",
+                    message = "Capture single or multi-page documents using your camera. EASY PRINT automatically detects document edges, corrects perspective, enhances legibility, and exports to PDF/JPG or prints directly.",
                     icon = Icons.Default.DocumentScanner
                 )
             } else {

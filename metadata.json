@@ -1,6 +1,6 @@
 {
-  "name": "Gopi Print",
-  "description": "Independent native Android printing, eSCL/USB scanning, photo studio, passport studio, ID card designer, document scanner, and PDF toolkit made by Manideep.",
+  "name": "Easy Print",
+  "description": "Independent native Android direct printing, Wi-Fi & USB printing, eSCL/USB scanning, photocopy studio, printable forms & invoice studio, photo/passport studio, ID card designer, and PDF toolkit made by Manideep.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

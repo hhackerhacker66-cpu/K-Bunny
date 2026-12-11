@@ -163,7 +163,7 @@ class EsclScannerEngine(
                             val contentType = docResp.header("Content-Type") ?: settings.formatMime
                             val ext = if (contentType.contains("pdf", ignoreCase = true)) "pdf" else "jpg"
                             val outFile = storage.createTimestampedFile(storage.scansDir, "printer_scan", ext)
-                            onStatus("Receiving scanned document directly into GOPI PRINT...")
+                            onStatus("Receiving scanned document directly into EASY PRINT...")
                             docResp.body?.byteStream()?.use { input ->
                                 FileOutputStream(outFile).use { output ->
                                     input.copyTo(output)

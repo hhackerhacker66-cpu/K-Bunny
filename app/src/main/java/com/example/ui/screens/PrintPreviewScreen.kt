@@ -640,55 +640,16 @@ fun PrintPreviewScreen(
                 }
             }
 
-            // Live Print Queue with Pause / Resume / Cancel
+            // Live Print Status with Printer Logo, Pages, Progress, Pause/Resume & Cancel
             if (activeQueue.isNotEmpty()) {
-                SectionHeader("Active Print Queue", "${activeQueue.size}")
+                SectionHeader("Live Printing Status", "${activeQueue.size}")
                 activeQueue.forEach { job ->
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(job.documentName, style = MaterialTheme.typography.titleSmall)
-                                    Text("${job.printerName} • ${job.status.label}", style = MaterialTheme.typography.labelSmall)
-                                }
-                                Row {
-                                    if (job.status == PrintJobStatus.PAUSED) {
-                                        IconButton(onClick = { viewModel.printEngine.resumeJob(job.localId) }) {
-                                            Icon(Icons.Default.PlayArrow, contentDescription = "Resume print job", tint = StudioEmerald)
-                                        }
-                                    } else if (job.status in listOf(
-                                            PrintJobStatus.SCHEDULED,
-                                            PrintJobStatus.QUEUED,
-                                            PrintJobStatus.PREPARING,
-                                            PrintJobStatus.PRINTING,
-                                            PrintJobStatus.RETRYING
-                                        )
-                                    ) {
-                                        IconButton(onClick = { viewModel.printEngine.pauseJob(job.localId) }) {
-                                            Icon(Icons.Default.Pause, contentDescription = "Pause print job", tint = StudioAmber)
-                                        }
-                                    }
-                                    if (job.status !in listOf(PrintJobStatus.COMPLETED, PrintJobStatus.FAILED, PrintJobStatus.CANCELLED)) {
-                                        IconButton(onClick = { viewModel.printEngine.cancelJob(job.localId) }) {
-                                            Icon(Icons.Default.Cancel, contentDescription = "Cancel print job", tint = StudioCrimson)
-                                        }
-                                    }
-                                }
-                            }
-                            if (job.status == PrintJobStatus.PRINTING || job.status == PrintJobStatus.RASTERIZING) {
-                                LinearProgressIndicator(progress = { job.progress }, modifier = Modifier.fillMaxWidth())
-                            }
-                            Text(job.statusDetail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+                    com.example.ui.components.LivePrintingStatusCard(
+                        job = job,
+                        onPause = { viewModel.printEngine.pauseJob(job.localId) },
+                        onResume = { viewModel.printEngine.resumeJob(job.localId) },
+                        onCancel = { viewModel.printEngine.cancelJob(job.localId) }
+                    )
                 }
             }
         }

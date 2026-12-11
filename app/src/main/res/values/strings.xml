@@ -1,18 +1,18 @@
 <resources>
-    <string name="app_name">Gopi Print</string>
-    <string name="brand_title">GOPI PRINT</string>
+    <string name="app_name">Easy Print</string>
+    <string name="brand_title">EASY PRINT</string>
     <string name="brand_subtitle">Professional Printing &amp; Photo Studio</string>
     <string name="brand_creator">Made by MANIDEEP</string>
     <string name="status_connected">Connected</string>
     <string name="status_disconnected">Disconnected</string>
     <string name="status_searching">Searching</string>
-    <string name="nav_home">Studio</string>
+    <string name="nav_home">Home</string>
     <string name="nav_printers">Printers</string>
     <string name="nav_scan">Scanner</string>
     <string name="nav_history">History</string>
     <string name="nav_settings">Settings</string>
     <string name="error_no_printer">No printer selected. Add or connect a printer first.</string>
     <string name="error_camera_denied">Camera permission is required to capture photos and scan documents.</string>
-    <string name="usb_permission_request">Allow Gopi Print to access this USB printer or scanner directly.</string>
+    <string name="usb_permission_request">Allow Easy Print to access this USB printer or scanner directly.</string>
     <string name="offline_privacy_notice">100% offline local processing. Your documents and photos never leave your device unless you print or share them.</string>
 </resources>

@@ -149,13 +149,67 @@ fun AppSettingsScreen(
                 }
             }
 
-            // 1. Themes
-            SectionHeader("Studio Theme", prefs.themeMode.label)
+            // 1. Themes — Classic, Dark Premium, Colorful + Custom
+            SectionHeader("App Theme", prefs.themeMode.label)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    Triple(AppThemeMode.CLASSIC, Color(0xFF1D63DC), Color(0xFFF4F7FC)),
+                    Triple(AppThemeMode.DARK, Color(0xFF38BDF8), Color(0xFF090E1A)),
+                    Triple(AppThemeMode.COLORFUL, Color(0xFF6D28D9), Color(0xFFEDE9FE))
+                ).forEach { (mode, accent, previewBg) ->
+                    val selected = prefs.themeMode == mode
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier
+                            .weight(1f)
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { viewModel.updatePreferences { it.copy(themeMode = mode) } }
+                            .testTag("theme_chip_${mode.name.lowercase()}")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(previewBg)
+                                    .border(2.dp, accent, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(accent)
+                                )
+                            }
+                            Text(
+                                text = mode.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AppThemeMode.entries.forEach { mode ->
+                listOf(AppThemeMode.LIGHT, AppThemeMode.BLUE, AppThemeMode.GREEN, AppThemeMode.CUSTOM).forEach { mode ->
                     FilterChip(
                         selected = prefs.themeMode == mode,
                         onClick = { viewModel.updatePreferences { it.copy(themeMode = mode) } },
@@ -350,7 +404,7 @@ fun AppSettingsScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { exportBackupLauncher.launch("gopi_print_backup.json") },
+                            onClick = { exportBackupLauncher.launch("easy_print_backup.json") },
                             modifier = Modifier.weight(1f).testTag("settings_backup_button")
                         ) {
                             Icon(Icons.Default.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -369,7 +423,7 @@ fun AppSettingsScreen(
                 }
             }
 
-            // 6. About GOPI PRINT (Exact Required Identity Block)
+            // 6. About EASY PRINT
             SectionHeader("About Application")
             Surface(
                 shape = MaterialTheme.shapes.large,
@@ -377,7 +431,7 @@ fun AppSettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large)
-                    .testTag("about_gopi_print_card")
+                    .testTag("about_easy_print_card")
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -386,13 +440,12 @@ fun AppSettingsScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_app_icon_1796987398437),
-                        contentDescription = "Gopi Print application emblem",
+                        contentDescription = "Easy Print application emblem",
                         modifier = Modifier.size(68.dp).clip(RoundedCornerShape(16.dp))
                     )
-                    Text(
-                        text = "GOPI PRINT",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+                    com.example.ui.components.EasyPrintWordmark(
+                        fontSize = androidx.compose.ui.unit.TextUnit(28f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        onDarkBackground = prefs.themeMode == AppThemeMode.DARK
                     )
                     Text(
                         text = "Professional Printing & Photo Studio",

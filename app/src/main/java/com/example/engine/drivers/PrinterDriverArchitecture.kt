@@ -552,7 +552,7 @@ class AndroidPrintFrameworkDriver : PrinterDriver {
                 .build()
 
             onStatus("Handed off to Android native Print Spooler.", 1f)
-            printManager.print("GOPI PRINT - $jobName", adapter, attrs)
+            printManager.print("EASY PRINT - $jobName", adapter, attrs)
             DriverPrintResult(
                 success = true,
                 protocolUsed = "Android Print Framework",

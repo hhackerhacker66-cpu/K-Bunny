@@ -24,6 +24,13 @@ import com.example.studio.BarcodeQrGenerator
 import com.example.studio.IdCardData
 import com.example.studio.IdCardRenderer
 import com.example.studio.ImageStudioEngine
+import com.example.studio.InvoiceData
+import com.example.studio.InvoiceLineItem
+import com.example.studio.NoticePosterData
+import com.example.studio.PhotocopyFilter
+import com.example.studio.PrintableTemplateType
+import com.example.studio.TemplateDocumentEngine
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -40,10 +47,10 @@ import java.nio.charset.StandardCharsets
 class ExampleRobolectricTest {
 
     @Test
-    fun `app identity string matches Gopi Print`() {
+    fun `app identity string matches Easy Print`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        assertEquals("Gopi Print", context.getString(R.string.app_name))
-        assertEquals("GOPI PRINT", context.getString(R.string.brand_title))
+        assertEquals("Easy Print", context.getString(R.string.app_name))
+        assertEquals("EASY PRINT", context.getString(R.string.brand_title))
         assertEquals("Made by MANIDEEP", context.getString(R.string.brand_creator))
     }
 
@@ -221,6 +228,18 @@ class ExampleRobolectricTest {
             driverId = "brother_driver"
         )
         assertEquals("brother_driver", registry.resolveDriver(brother)?.driverId)
+
+        // Regression check: USB OTG printing drivers remain intact after Wi-Fi upgrade
+        val usbHp = DiscoveredPrinter(
+            id = "usb_hp589",
+            name = "HP Smart Tank 589 (USB)",
+            model = "HP Smart Tank 589",
+            transport = PrinterTransport.USB_OTG,
+            protocol = PrinterProtocol.IPP_USB,
+            usbVendorId = 0x03F0,
+            driverId = "hp_smart_tank_589"
+        )
+        assertEquals("hp_smart_tank_589", registry.resolveDriver(usbHp)?.driverId)
     }
 
     @Test
@@ -252,5 +271,69 @@ class ExampleRobolectricTest {
         assertTrue(front.width > 400 && back.width > 400)
 
         src.recycle(); sheet.recycle(); qr.recycle(); barcode.recycle(); front.recycle(); back.recycle()
+    }
+
+    @Test
+    fun `TemplateDocumentEngine renders photocopy, ID 2-in-1, calendar, invoice, notice with QR, and valid PDF`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sample = Bitmap.createBitmap(240, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+
+        val copySheet = TemplateDocumentEngine.renderSinglePhotocopySheet(
+            source = sample,
+            paperSize = PaperSize.A4,
+            filter = PhotocopyFilter.BW_XEROX,
+            dpi = 96
+        )
+        assertTrue(copySheet.width >= 480 && copySheet.height >= 640)
+
+        val id2in1 = TemplateDocumentEngine.renderIdTwoInOneCopySheet(
+            front = sample,
+            back = sample,
+            paperSize = PaperSize.A4,
+            filter = PhotocopyFilter.GRAYSCALE,
+            dpi = 96
+        )
+        assertTrue(id2in1.width >= 480 && id2in1.height >= 640)
+
+        val calBmp = TemplateDocumentEngine.renderPrintableTemplate(
+            type = PrintableTemplateType.MONTHLY_CALENDAR,
+            paperSize = PaperSize.A4,
+            monthZeroBased = 0,
+            year = 2026,
+            dpi = 96
+        )
+        assertTrue(calBmp.width >= 480 && calBmp.height >= 640)
+
+        val inv = InvoiceData(
+            businessName = "Easy Print Shop",
+            taxPercent = 18.0,
+            items = listOf(
+                InvoiceLineItem("A4 Prints", 10, 5.0),
+                InvoiceLineItem("ID Lamination", 2, 25.0)
+            )
+        )
+        assertEquals(100.0, inv.subtotal, 0.01)
+        assertEquals(18.0, inv.taxAmount, 0.01)
+        assertEquals(118.0, inv.grandTotal, 0.01)
+        val invBmp = TemplateDocumentEngine.renderBusinessInvoice(inv, PaperSize.A4, dpi = 96)
+        assertTrue(invBmp.width >= 480 && invBmp.height >= 640)
+
+        val noticeBmp = TemplateDocumentEngine.renderNoticePoster(
+            NoticePosterData(
+                headline = "FREE WI-FI",
+                body = "Connect using QR code",
+                qrContent = "WIFI:T:WPA;S:EasyPrint;P:12345678;;",
+                paperSize = PaperSize.A4
+            ),
+            dpi = 96
+        )
+        assertTrue(noticeBmp.width >= 480 && noticeBmp.height >= 640)
+
+        val pdfOut = File(context.cacheDir, "test_invoice_export.pdf")
+        TemplateDocumentEngine.exportBitmapToSinglePagePdf(invBmp, PaperSize.A4, pdfOut)
+        assertTrue(pdfOut.exists() && pdfOut.length() > 100)
+        pdfOut.delete()
+
+        sample.recycle(); copySheet.recycle(); id2in1.recycle(); calBmp.recycle(); invBmp.recycle(); noticeBmp.recycle()
     }
 }

@@ -1,8 +1,10 @@
 package com.example.engine.ipp
 
+import android.content.Context
 import com.example.data.model.InkSupplyInfo
 import com.example.data.model.PrintSettings
 import com.example.data.model.PrinterCapabilities
+import com.example.engine.discovery.WifiPermissionHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -15,21 +17,29 @@ import java.net.InetAddress
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
  * Native HTTP/HTTPS (IPP / IPPS) Client for direct Wi-Fi / LAN / Wi-Fi Direct printing.
- * Supports local-network self-signed TLS certificates, real ink/paper supply telemetry,
- * Duplex sides negotiation, and IPP Cancel-Job / Hold-Job (Pause) / Release-Job (Resume).
+ * - Dynamically binds to the active Wi-Fi Network SocketFactory so Wi-Fi Direct & routerless
+ *   printers work reliably even when cellular mobile data is enabled on Android.
+ * - Supports local-network self-signed TLS certificates, real ink/paper supply telemetry,
+ *   Duplex sides negotiation, live Get-Job-Attributes progress polling, and Hold/Release/Cancel.
  */
-class IppClient {
+class IppClient(
+    private val context: Context? = null
+) {
 
     companion object {
         private val IPP_MEDIA_TYPE = "application/ipp".toMediaType()
 
-        fun buildLocalPrinterHttpClient(timeoutSeconds: Long = 20L): OkHttpClient {
+        fun buildLocalPrinterHttpClient(
+            timeoutSeconds: Long = 15L,
+            socketFactory: SocketFactory? = null
+        ): OkHttpClient {
             val trustManager = object : X509TrustManager {
                 override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
                 override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
@@ -38,13 +48,16 @@ class IppClient {
             val sslContext = SSLContext.getInstance("TLS").apply {
                 init(null, arrayOf<TrustManager>(trustManager), SecureRandom())
             }
-            return OkHttpClient.Builder()
+            val builder = OkHttpClient.Builder()
                 .connectTimeout(timeoutSeconds, TimeUnit.SECONDS)
                 .readTimeout(45, TimeUnit.SECONDS)
                 .writeTimeout(60, TimeUnit.SECONDS)
                 .sslSocketFactory(sslContext.socketFactory, trustManager)
                 .hostnameVerifier { hostname, _ -> isLocalNetworkHost(hostname) }
-                .build()
+            if (socketFactory != null) {
+                builder.socketFactory(socketFactory)
+            }
+            return builder.build()
         }
 
         fun isLocalNetworkHost(host: String): Boolean {
@@ -56,7 +69,22 @@ class IppClient {
         }
     }
 
-    private val client: OkHttpClient = buildLocalPrinterHttpClient()
+    private val defaultClient: OkHttpClient = buildLocalPrinterHttpClient()
+
+    private fun clientForLocalPrinter(timeoutSeconds: Long = 15L): OkHttpClient {
+        val ctx = context ?: return defaultClient
+        val wifiNet = runCatching {
+            WifiPermissionHelper.inspectActiveWifiNetwork(ctx).wifiNetwork
+        }.getOrNull()
+        return if (wifiNet != null) {
+            buildLocalPrinterHttpClient(
+                timeoutSeconds = timeoutSeconds,
+                socketFactory = wifiNet.socketFactory
+            )
+        } else {
+            defaultClient
+        }
+    }
 
     data class IppPrintResult(
         val success: Boolean,
@@ -66,11 +94,20 @@ class IppClient {
         val message: String
     )
 
+    data class IppJobProgress(
+        val jobState: Int,
+        val jobStateLabel: String,
+        val completedPages: Int,
+        val isTerminal: Boolean,
+        val isCompletedSuccessfully: Boolean
+    )
+
     suspend fun probePrinterCapabilities(
         host: String,
         port: Int = 631,
         resourcePath: String = "/ipp/print",
-        useTls: Boolean = false
+        useTls: Boolean = false,
+        timeoutSeconds: Long = 6L
     ): Result<PrinterCapabilities> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanPath = if (resourcePath.startsWith("/")) resourcePath else "/$resourcePath"
@@ -93,7 +130,7 @@ class IppClient {
                 )
                 .build()
 
-            client.newCall(request).execute().use { response ->
+            clientForLocalPrinter(timeoutSeconds).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     throw IOException("HTTP ${response.code} from $httpUrl (${response.message})")
                 }
@@ -115,7 +152,6 @@ class IppClient {
                 val maxCopies = ippResp.firstValue("copies-supported")
                     ?.substringAfter("-", "99")?.toIntOrNull() ?: 99
 
-                // Parse real ink/toner marker levels if reported by the printer
                 val markerNames = ippResp.allValues("marker-names")
                 val markerLevels = ippResp.allValues("marker-levels").mapNotNull { it.toIntOrNull() }
                 val markerLows = ippResp.allValues("marker-low-levels").mapNotNull { it.toIntOrNull() }
@@ -212,7 +248,7 @@ class IppClient {
             }
 
             val request = Request.Builder().url(httpUrl).post(body).build()
-            client.newCall(request).execute().use { response ->
+            clientForLocalPrinter(20L).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     return@withContext IppPrintResult(
                         success = false,
@@ -242,12 +278,77 @@ class IppClient {
                 }
             }
         } catch (e: Exception) {
+            val msg = e.message.orEmpty()
+            val detail = if (msg.contains("EPERM", ignoreCase = true) || e is SecurityException) {
+                "Local network access blocked by Android. Grant 'Nearby devices' permission in App Settings."
+            } else {
+                "Network IPP transmission failed: ${e.message ?: e.javaClass.simpleName}"
+            }
             IppPrintResult(
                 success = false,
                 recoverable = e is java.net.SocketTimeoutException || e is java.net.ConnectException,
-                message = "Network IPP transmission failed: ${e.message ?: e.javaClass.simpleName}"
+                message = detail
             )
         }
+    }
+
+    /**
+     * Queries real print progress (completed pages & job state) from an IPP printer via Get-Job-Attributes.
+     */
+    suspend fun queryJobProgress(
+        host: String,
+        port: Int,
+        resourcePath: String,
+        useTls: Boolean,
+        jobId: Int
+    ): IppJobProgress? = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanPath = if (resourcePath.startsWith("/")) resourcePath else "/$resourcePath"
+            val httpScheme = if (useTls) "https" else "http"
+            val ippScheme = if (useTls) "ipps" else "ipp"
+            val httpUrl = "$httpScheme://$host:$port$cleanPath"
+            val ippUri = "$ippScheme://$host:$port$cleanPath"
+            val payload = IppCodec.encodeGetJobAttributes(ippUri, jobId)
+            val request = Request.Builder()
+                .url(httpUrl)
+                .post(
+                    object : RequestBody() {
+                        override fun contentType() = IPP_MEDIA_TYPE
+                        override fun contentLength() = payload.size.toLong()
+                        override fun writeTo(sink: BufferedSink) {
+                            sink.write(payload)
+                        }
+                    }
+                )
+                .build()
+            clientForLocalPrinter(5L).newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                val bytes = resp.body?.bytes() ?: return@runCatching null
+                val ipp = IppCodec.decodeResponse(bytes)
+                if (!ipp.isSuccess) return@runCatching null
+                val state = ipp.firstValue("job-state")?.toIntOrNull() ?: 5
+                val completed = ipp.firstValue("job-impressions-completed")?.toIntOrNull()
+                    ?: ipp.firstValue("job-media-sheets-completed")?.toIntOrNull()
+                    ?: 0
+                val label = when (state) {
+                    3 -> "Pending in printer"
+                    4 -> "Held in printer"
+                    5 -> "Printing on paper"
+                    6 -> "Stopped"
+                    7 -> "Cancelled"
+                    8 -> "Aborted"
+                    9 -> "Completed"
+                    else -> "Processing"
+                }
+                IppJobProgress(
+                    jobState = state,
+                    jobStateLabel = label,
+                    completedPages = completed,
+                    isTerminal = state in 7..9,
+                    isCompletedSuccessfully = state == 9
+                )
+            }
+        }.getOrNull()
     }
 
     suspend fun cancelJob(host: String, port: Int, resourcePath: String, useTls: Boolean, jobId: Int): Boolean =
@@ -285,7 +386,7 @@ class IppClient {
                     }
                 )
                 .build()
-            client.newCall(request).execute().use { resp ->
+            clientForLocalPrinter(8L).newCall(request).execute().use { resp ->
                 if (!resp.isSuccessful) return@runCatching false
                 val bytes = resp.body?.bytes() ?: return@runCatching false
                 IppCodec.decodeResponse(bytes).isSuccess

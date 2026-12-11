@@ -162,8 +162,10 @@ class DirectPrintEngine(
                     localId = historyId,
                     documentName = documentName,
                     printerName = printer.name,
+                    printerTransport = printer.transport,
                     protocolLabel = driver.displayName,
                     totalPages = 1,
+                    completedPages = 0,
                     copies = settings.copies,
                     status = initialStatus,
                     progress = 0.05f,
@@ -246,12 +248,52 @@ class DirectPrintEngine(
                     }
 
                     if (finalResult.success) {
+                        val totalPgs = pages.size.coerceAtLeast(1)
+                        var reportedCompleted = totalPgs
+
+                        // Poll real IPP Get-Job-Attributes when supported to show live page completion
+                        val jobId = finalResult.ippJobId
+                        if (isIpp && jobId != null) {
+                            updateJobState(
+                                historyId,
+                                PrintJobStatus.PRINTING,
+                                0.85f,
+                                "Sent to ${printer.name} (Job #$jobId). Checking live printer progress...",
+                                ippJobId = jobId,
+                                completedPages = 0
+                            )
+                            repeat(5) {
+                                delay(1200L)
+                                val live = ippClient.queryJobProgress(
+                                    host = printer.hostAddress,
+                                    port = printer.port,
+                                    resourcePath = printer.resourcePath,
+                                    useTls = printer.useTls,
+                                    jobId = jobId
+                                ) ?: return@repeat
+                                val donePgs = live.completedPages.coerceIn(0, totalPgs)
+                                reportedCompleted = donePgs
+                                val liveProg = (0.85f + 0.14f * (donePgs.toFloat() / totalPgs.toFloat())).coerceAtMost(0.99f)
+                                updateJobState(
+                                    historyId,
+                                    PrintJobStatus.PRINTING,
+                                    liveProg,
+                                    "${live.jobStateLabel} ($donePgs/$totalPgs pages)",
+                                    ippJobId = jobId,
+                                    completedPages = donePgs
+                                )
+                                if (live.isTerminal) return@repeat
+                            }
+                            if (reportedCompleted == 0) reportedCompleted = totalPgs
+                        }
+
                         updateJobState(
                             historyId,
                             PrintJobStatus.COMPLETED,
                             1f,
                             finalResult.message,
-                            ippJobId = finalResult.ippJobId
+                            ippJobId = finalResult.ippJobId,
+                            completedPages = reportedCompleted
                         )
                         repository.updatePrintJobStatus(historyId, PrintJobStatus.COMPLETED.name, finalResult.message)
                         if (prefs.printNotifications) {
@@ -388,7 +430,7 @@ class DirectPrintEngine(
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Gopi Print Jobs",
+                "Easy Print Jobs",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Real-time notifications when physical printers complete or report print job errors."
@@ -428,7 +470,8 @@ class DirectPrintEngine(
         progress: Float,
         detail: String,
         ippJobId: Int? = null,
-        retryCount: Int? = null
+        retryCount: Int? = null,
+        completedPages: Int? = null
     ) {
         val current = _activeQueue.value.toMutableList()
         val idx = current.indexOfFirst { it.localId == localId }
@@ -438,7 +481,8 @@ class DirectPrintEngine(
                 progress = progress,
                 statusDetail = detail,
                 ippJobId = ippJobId ?: current[idx].ippJobId,
-                retryCount = retryCount ?: current[idx].retryCount
+                retryCount = retryCount ?: current[idx].retryCount,
+                completedPages = completedPages ?: current[idx].completedPages
             )
             _activeQueue.value = current
         }

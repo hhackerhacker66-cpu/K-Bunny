@@ -56,7 +56,7 @@ data class PendingPrintPayload(
 class GopiPrintViewModel(application: Application) : AndroidViewModel(application) {
 
     val repository = GopiPrintRepository(application)
-    val ippClient = IppClient()
+    val ippClient = IppClient(application)
     val usbPrinterManager = UsbPrinterManager(application)
     val esclScannerEngine = EsclScannerEngine(repository.storage, usbPrinterManager)
     val networkDiscovery = NetworkPrinterDiscovery(application, ippClient, esclScannerEngine)
@@ -104,6 +104,9 @@ class GopiPrintViewModel(application: Application) : AndroidViewModel(applicatio
     val networkPrinters: StateFlow<List<DiscoveredPrinter>> = networkDiscovery.discoveredPrinters
     val networkScanners: StateFlow<List<DiscoveredScanner>> = networkDiscovery.discoveredScanners
     val isSearchingPrinters: StateFlow<Boolean> = networkDiscovery.isSearching
+    val wifiScanProgress: StateFlow<Float> = networkDiscovery.scanProgress
+    val wifiDiscoveryError: StateFlow<String?> = networkDiscovery.discoveryError
+    val wifiSummary: StateFlow<String> = networkDiscovery.wifiSummary
     val discoveryLogs: StateFlow<List<String>> = networkDiscovery.diagnosticLog
 
     private val _selectedPrinter = MutableStateFlow<DiscoveredPrinter?>(null)
@@ -127,6 +130,14 @@ class GopiPrintViewModel(application: Application) : AndroidViewModel(applicatio
     private val _lastPrinterScannedFile = MutableStateFlow<File?>(null)
     val lastPrinterScannedFile: StateFlow<File?> = _lastPrinterScannedFile.asStateFlow()
 
+    // 0 = Wi-Fi Printing Dashboard, 1 = USB OTG Printing Dashboard
+    private val _printerDashboardTab = MutableStateFlow(0)
+    val printerDashboardTab: StateFlow<Int> = _printerDashboardTab.asStateFlow()
+
+    fun setPrinterDashboardTab(tab: Int) {
+        _printerDashboardTab.value = tab.coerceIn(0, 1)
+    }
+
     // Built-in Android Print Framework target (always available natively inside GOPI PRINT)
     val androidFrameworkPrinter = DiscoveredPrinter(
         id = "android_print_framework_local",
@@ -139,7 +150,7 @@ class GopiPrintViewModel(application: Application) : AndroidViewModel(applicatio
         capabilities = PrinterCapabilities(
             makeAndModel = "Android Print Framework",
             printerState = "Ready",
-            compatibilityNote = "Hosted directly inside GOPI PRINT via PrintDocumentAdapter"
+            compatibilityNote = "Hosted directly inside EASY PRINT via PrintDocumentAdapter"
         ),
         isCompatible = true
     )
@@ -241,13 +252,53 @@ class GopiPrintViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun startPrinterAndScannerSearch() {
+    fun startPrinterAndScannerSearch(clearExisting: Boolean = false) {
         refreshUsbDevices()
-        networkDiscovery.startDiscovery()
+        networkDiscovery.startDiscovery(clearExisting = clearExisting)
     }
 
     fun stopPrinterSearch() {
         networkDiscovery.stopDiscovery()
+    }
+
+    fun connectOrReconnectWifiPrinter(
+        printer: DiscoveredPrinter,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val probe = networkDiscovery.probeManualIpPrinter(
+                host = printer.hostAddress,
+                port = printer.port,
+                resourcePath = printer.resourcePath,
+                customName = printer.name,
+                transport = printer.transport
+            )
+            probe.onSuccess { updated ->
+                repository.savePrinter(
+                    printer = updated,
+                    setAsDefault = true,
+                    defaultPaper = preferences.value.defaultPaperSize,
+                    defaultQuality = preferences.value.defaultPrintQuality
+                )
+                _selectedPrinter.value = updated
+                repository.settingsStore.updatePreferences { it.copy(lastUsedPrinterId = updated.id) }
+                onResult(true, "Connected to ${updated.name} (${updated.hostAddress}) via ${updated.protocol.label}")
+            }.onFailure { err ->
+                networkDiscovery.markPrinterDisconnected(printer.id)
+                if (_selectedPrinter.value?.id == printer.id) {
+                    _selectedPrinter.value = printer.copy(isOnline = false)
+                }
+                onResult(false, err.message ?: "Printer unreachable at ${printer.hostAddress}")
+            }
+        }
+    }
+
+    fun disconnectWifiPrinter(printer: DiscoveredPrinter) {
+        networkDiscovery.markPrinterDisconnected(printer.id)
+        if (_selectedPrinter.value?.id == printer.id) {
+            _selectedPrinter.value = printer.copy(isOnline = false)
+        }
+        showBanner("Disconnected from ${printer.name}")
     }
 
     fun selectPrinter(printer: DiscoveredPrinter) {
@@ -399,14 +450,19 @@ class GopiPrintViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun openPrintPreview(file: File, mimeType: String, documentName: String) {
+    fun openPrintPreview(
+        file: File,
+        mimeType: String,
+        documentName: String,
+        customSettings: PrintSettings? = null
+    ) {
         val prefs = preferences.value
         val detectedPaper = selectedPrinter.value?.capabilities?.detectedPaperSize()
         _pendingPrint.value = PendingPrintPayload(
             file = file,
             mimeType = mimeType,
             documentName = documentName,
-            initialSettings = PrintSettings(
+            initialSettings = customSettings ?: PrintSettings(
                 paperSize = detectedPaper ?: prefs.defaultPaperSize,
                 quality = prefs.defaultPrintQuality
             )
