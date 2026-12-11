@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Standard USB Printer Class (Class 7, Subclass 1) -->
+    <usb-device class="7" subclass="1" />
+    <!-- HP Vendor ID (0x03F0 = 1008) including HP Smart Tank 589 / 580 / 500 series -->
+    <usb-device vendor-id="1008" />
+    <!-- Epson Vendor ID (0x04B8 = 1208) -->
+    <usb-device vendor-id="1208" />
+    <!-- Canon Vendor ID (0x04A9 = 1193) -->
+    <usb-device vendor-id="1193" />
+    <!-- Brother Vendor ID (0x04F9 = 1273) -->
+    <usb-device vendor-id="1273" />
+</resources>
