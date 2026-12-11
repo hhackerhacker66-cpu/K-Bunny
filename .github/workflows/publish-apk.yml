@@ -82,7 +82,7 @@ jobs:
           } > /tmp/release-notes.md
 
           gh release create "$RELEASE_TAG" "$APK_PATH" \
-            --title "Gopi Print Debug APK (${RELEASE_TAG})" \
+            --title "Easy Print Debug APK (${RELEASE_TAG})" \
             --notes-file /tmp/release-notes.md \
             --latest
 

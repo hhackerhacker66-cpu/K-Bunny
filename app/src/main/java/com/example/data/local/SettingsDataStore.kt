@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -39,11 +40,16 @@ class SettingsDataStore(private val context: Context) {
         val SCANNER_COLOR = stringPreferencesKey("scanner_default_color")
         val AUTO_CLEAR_TEMP = booleanPreferencesKey("auto_clear_temp")
         val STRICT_OFFLINE = booleanPreferencesKey("strict_offline")
+        val AUTO_PRINT_SHOP_NAME = stringPreferencesKey("auto_print_shop_name")
+        val AUTO_PRINT_BW_PRICE = doublePreferencesKey("auto_print_bw_price")
+        val AUTO_PRINT_COLOR_PRICE = doublePreferencesKey("auto_print_color_price")
+        val AUTO_PRINT_PASSPORT_PRICE = doublePreferencesKey("auto_print_passport_price")
+        val AUTO_PRINT_ID_PRICE = doublePreferencesKey("auto_print_id_price")
     }
 
     private fun readFrom(prefs: Preferences): AppPreferences = AppPreferences(
         themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() }
-            ?: AppThemeMode.LIGHT,
+            ?: AppThemeMode.CLASSIC,
         customAccentArgb = prefs[Keys.CUSTOM_ACCENT] ?: 0xFF0E7490,
         languageCode = prefs[Keys.LANGUAGE] ?: "en",
         defaultPaperSize = prefs[Keys.DEFAULT_PAPER]?.let { runCatching { PaperSize.valueOf(it) }.getOrNull() }
@@ -60,7 +66,12 @@ class SettingsDataStore(private val context: Context) {
         scannerDefaultColorMode = prefs[Keys.SCANNER_COLOR]?.let { runCatching { ColorMode.valueOf(it) }.getOrNull() }
             ?: ColorMode.COLOR,
         autoClearTempFiles = prefs[Keys.AUTO_CLEAR_TEMP] ?: true,
-        privacyStrictOffline = prefs[Keys.STRICT_OFFLINE] ?: true
+        privacyStrictOffline = prefs[Keys.STRICT_OFFLINE] ?: true,
+        autoPrintShopName = prefs[Keys.AUTO_PRINT_SHOP_NAME] ?: "",
+        autoPrintBwPagePrice = prefs[Keys.AUTO_PRINT_BW_PRICE] ?: 2.0,
+        autoPrintColorPagePrice = prefs[Keys.AUTO_PRINT_COLOR_PRICE] ?: 10.0,
+        autoPrintPassportPrice = prefs[Keys.AUTO_PRINT_PASSPORT_PRICE] ?: 50.0,
+        autoPrintIdCardPrice = prefs[Keys.AUTO_PRINT_ID_PRICE] ?: 30.0
     )
 
     val preferencesFlow: Flow<AppPreferences> = context.gopiSettingsDataStore.data.map(::readFrom)
@@ -83,6 +94,11 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.SCANNER_COLOR] = updated.scannerDefaultColorMode.name
             prefs[Keys.AUTO_CLEAR_TEMP] = updated.autoClearTempFiles
             prefs[Keys.STRICT_OFFLINE] = updated.privacyStrictOffline
+            prefs[Keys.AUTO_PRINT_SHOP_NAME] = updated.autoPrintShopName.trim()
+            prefs[Keys.AUTO_PRINT_BW_PRICE] = updated.autoPrintBwPagePrice
+            prefs[Keys.AUTO_PRINT_COLOR_PRICE] = updated.autoPrintColorPagePrice
+            prefs[Keys.AUTO_PRINT_PASSPORT_PRICE] = updated.autoPrintPassportPrice
+            prefs[Keys.AUTO_PRINT_ID_PRICE] = updated.autoPrintIdCardPrice
         }
     }
 }

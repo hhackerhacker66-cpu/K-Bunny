@@ -10,9 +10,10 @@ import androidx.room.RoomDatabase
         SavedPrinterEntity::class,
         PrintJobEntity::class,
         SavedProjectEntity::class,
-        PrintPresetEntity::class
+        PrintPresetEntity::class,
+        AutoPrintOrderEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class GopiPrintDatabase : RoomDatabase() {
@@ -20,6 +21,7 @@ abstract class GopiPrintDatabase : RoomDatabase() {
     abstract fun printHistoryDao(): PrintHistoryDao
     abstract fun savedProjectDao(): SavedProjectDao
     abstract fun printPresetDao(): PrintPresetDao
+    abstract fun autoPrintOrderDao(): AutoPrintOrderDao
 
     companion object {
         @Volatile

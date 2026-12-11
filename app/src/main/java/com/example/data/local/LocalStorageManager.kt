@@ -35,6 +35,9 @@ class LocalStorageManager(private val context: Context) {
     val cameraDir: File by lazy {
         File(context.cacheDir, "gopi_camera").apply { mkdirs() }
     }
+    val autoPrintDir: File by lazy {
+        File(context.filesDir, "easy_autoprint_orders").apply { mkdirs() }
+    }
 
     fun createTimestampedFile(dir: File, prefix: String, ext: String): File {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())

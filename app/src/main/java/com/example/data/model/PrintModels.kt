@@ -288,7 +288,12 @@ data class AppPreferences(
     val scannerDefaultDpi: Int = 300,
     val scannerDefaultColorMode: ColorMode = ColorMode.COLOR,
     val autoClearTempFiles: Boolean = true,
-    val privacyStrictOffline: Boolean = true
+    val privacyStrictOffline: Boolean = true,
+    val autoPrintShopName: String = "",
+    val autoPrintBwPagePrice: Double = 2.0,
+    val autoPrintColorPagePrice: Double = 10.0,
+    val autoPrintPassportPrice: Double = 50.0,
+    val autoPrintIdCardPrice: Double = 30.0
 ) {
     val customAccentColor: Color get() = Color(customAccentArgb)
 }

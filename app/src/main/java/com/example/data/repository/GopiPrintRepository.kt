@@ -32,6 +32,7 @@ class GopiPrintRepository(context: Context) {
     private val historyDao = db.printHistoryDao()
     private val projectDao = db.savedProjectDao()
     private val presetDao = db.printPresetDao()
+    private val autoPrintDao = db.autoPrintOrderDao()
     val settingsStore = SettingsDataStore(context)
     val storage = LocalStorageManager(context)
 
@@ -39,7 +40,42 @@ class GopiPrintRepository(context: Context) {
     val printHistoryFlow: Flow<List<PrintJobEntity>> = historyDao.observeAllJobs()
     val savedProjectsFlow: Flow<List<SavedProjectEntity>> = projectDao.observeAllProjects()
     val savedPresetsFlow: Flow<List<com.example.data.local.PrintPresetEntity>> = presetDao.observeAllPresets()
+    val autoPrintOrdersFlow: Flow<List<com.example.data.local.AutoPrintOrderEntity>> = autoPrintDao.observeAllOrders()
     val preferencesFlow: Flow<AppPreferences> = settingsStore.preferencesFlow
+
+    suspend fun insertAutoPrintOrder(order: com.example.data.local.AutoPrintOrderEntity): Long =
+        autoPrintDao.insertOrder(order)
+
+    suspend fun getAutoPrintOrderById(id: Long): com.example.data.local.AutoPrintOrderEntity? =
+        autoPrintDao.getOrderById(id)
+
+    suspend fun getAutoPrintOrderByCode(code: String): com.example.data.local.AutoPrintOrderEntity? =
+        autoPrintDao.getOrderByCode(code)
+
+    suspend fun updateAutoPrintOrderProgress(
+        id: Long,
+        status: com.example.data.local.AutoPrintOrderStatus,
+        message: String,
+        paymentConfirmed: Boolean,
+        printerName: String = "",
+        completedAt: Long = 0L
+    ) = autoPrintDao.updateOrderProgress(
+        id = id,
+        status = status.name,
+        message = message,
+        paymentConfirmed = paymentConfirmed,
+        printerName = printerName,
+        completedAt = completedAt
+    )
+
+    suspend fun deleteAutoPrintOrder(order: com.example.data.local.AutoPrintOrderEntity) {
+        withContext(Dispatchers.IO) {
+            runCatching { File(order.localFilePath).delete() }
+        }
+        autoPrintDao.deleteOrderById(order.id)
+    }
+
+    suspend fun clearFinishedAutoPrintOrders() = autoPrintDao.clearFinishedOrders()
 
     suspend fun savePreset(preset: com.example.data.local.PrintPresetEntity): Long =
         presetDao.insertPreset(preset)
